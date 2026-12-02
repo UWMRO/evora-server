@@ -16,7 +16,13 @@ matplotlib.use("Agg")  # turn off gui
 import io
 
 import numpy
-import sep
+
+
+try:
+    import sep
+except ImportError:  # Not installable on Windows.
+    sep = None
+
 from astropy.io import fits
 from photutils.aperture import CircularAperture
 from photutils.profiles import RadialProfile
@@ -24,7 +30,13 @@ from photutils.profiles import RadialProfile
 from evora_server import config, logger
 
 
+SEP_AVAILABLE = sep is not None
+
+
 def extract_source(data, max_sources=50):
+    if not SEP_AVAILABLE:
+        raise RuntimeError("sep is not installed; source extraction is disabled.")
+
     # Calculate background statistics
     data = data.astype(numpy.float32)
 
@@ -114,6 +126,9 @@ def calc_fwhm(signal, aperture):
 
 
 def stat_for_image(fits_file_url: str) -> tuple[float, float, float, float]:
+    if not SEP_AVAILABLE:
+        raise RuntimeError("sep is not installed; focus analysis is disabled.")
+
     hdul = fits.open(fits_file_url, cache=False)
     data = hdul[0].data
     sources, signal = extract_source(data)

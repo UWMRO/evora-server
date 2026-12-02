@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from evora_server import config
@@ -51,12 +51,20 @@ class PlateSolvePostPayload(BaseModel):
 def route_plate_solve(payload: PlateSolvePostPayload) -> PlateSolvingResult:
     """Endpoint to perform plate solving on a FITS file."""
 
-    from astrometry import PositionHint
+    from evora_server.framing.framing_assist import (
+        ASTROMETRY_AVAILABLE,
+        astrometry,
+        solve_fits,
+    )
 
-    from evora_server.framing.framing_assist import solve_fits
+    if not ASTROMETRY_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail="Plate solving is disabled: astrometry is not installed.",
+        )
 
     file_path = str(payload.filename or config.last_exposure_path)
-    position_hint = PositionHint(
+    position_hint = astrometry.PositionHint(
         ra_deg=float(payload.hint_ra_deg),
         dec_deg=float(payload.hint_dec_deg),
         radius_deg=float(payload.hint_radius_deg),

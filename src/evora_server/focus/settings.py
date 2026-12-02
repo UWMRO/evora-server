@@ -1,4 +1,4 @@
-DEBUG = False
+DEBUG = True
 
 BASEFILE_PATH = "http://72.233.250.83/data/ecam/"
 

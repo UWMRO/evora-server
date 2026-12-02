@@ -10,9 +10,19 @@ from __future__ import annotations
 import itertools
 import time
 
-import astrometry
 import numpy
-import sep
+
+
+try:
+    import astrometry
+except ImportError:  # Not installable on Windows.
+    astrometry = None
+
+try:
+    import sep
+except ImportError:  # Not installable on Windows.
+    sep = None
+
 from astropy.io import fits
 
 from evora_server import IS_DEBUG, config, logger
@@ -20,19 +30,25 @@ from evora_server import IS_DEBUG, config, logger
 from .models import PlateSolvingResult, PlateSolvingResultStatus
 
 
-def logodds_callback(logodds_list: list[float]) -> astrometry.Action:
-    if len(logodds_list) < 3:
+ASTROMETRY_AVAILABLE = astrometry is not None
+SEP_AVAILABLE = sep is not None
+
+
+if ASTROMETRY_AVAILABLE:
+
+    def logodds_callback(logodds_list: list[float]) -> astrometry.Action:
+        if len(logodds_list) < 3:
+            return astrometry.Action.CONTINUE
+        if (
+            logodds_list[1] > logodds_list[0] - 10
+            and logodds_list[2] > logodds_list[0] - 10
+        ):
+            return astrometry.Action.STOP
         return astrometry.Action.CONTINUE
-    if (
-        logodds_list[1] > logodds_list[0] - 10
-        and logodds_list[2] > logodds_list[0] - 10
-    ):
-        return astrometry.Action.STOP
-    return astrometry.Action.CONTINUE
 
 
-if not IS_DEBUG:
-    # Only download astrometry data if we're on production
+# Only download astrometry data if we're on production.
+if ASTROMETRY_AVAILABLE and not IS_DEBUG:
     solver = astrometry.Solver(
         astrometry.series_5200.index_files(
             cache_directory=config.FRAMING_CACHE_DIR,
@@ -44,6 +60,9 @@ else:
 
 
 def extract_sources(data):
+    if not SEP_AVAILABLE:
+        raise RuntimeError("sep is not installed; source extraction is disabled.")
+
     start_time = time.time()
 
     # Estimate the background and subtract it from the image
@@ -90,9 +109,14 @@ def plot_sources(data, sources):
 def solve(
     solver,
     stars_xy,
-    size_hint=astrometry.SizeHint(0.4, 0.5),
+    size_hint: astrometry.SizeHint | None = None,
     position_hint=None,
 ):
+    if not ASTROMETRY_AVAILABLE:
+        raise RuntimeError("astrometry is not installed; plate solving is disabled.")
+    if size_hint is None:
+        size_hint = astrometry.SizeHint(0.4, 0.5)
+
     start_time = time.time()
 
     solution = solver.solve(
@@ -131,6 +155,14 @@ def visualize_solution(solution_match, w, h) -> str:
 
 
 def solve_fits(file_path, position_hint=None) -> PlateSolvingResult:
+    if not ASTROMETRY_AVAILABLE or not SEP_AVAILABLE:
+        return PlateSolvingResult(
+            status=PlateSolvingResultStatus.FAILURE,
+            failure_reason=(
+                "Plate solving is disabled: astrometry and sep are not installed."
+            ),
+        )
+
     try:
         hdul = fits.open(file_path)
         data = hdul[0].data

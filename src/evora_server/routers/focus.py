@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from evora_server import config
 from evora_server.focus.focus_assist import (
+    SEP_AVAILABLE,
     find_focus_position,
     plot_fit,
     stat_for_image,
@@ -121,6 +122,12 @@ class FocusPointPostModel(BaseModel):
 )
 def route_add_focus_datapoint(payload: FocusPointPostModel):
     """Adds a focus datapoint to the current session."""
+
+    if not SEP_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail="Focus analysis is disabled: sep is not installed.",
+        )
 
     sid = payload.sid
     filename: str = payload.filename
