@@ -21,7 +21,6 @@ __all__ = ["IS_DEBUG", "andor_wrapper", "__version__", "config", "logger"]
 
 # Are we in debug mode?
 IS_DEBUG = os.getenv("EVORA_SERVER_DEBUG", "0").lower() in ("1", "true", "yes")
-IS_DEBUG = True
 
 # Decide whether to provide the mock Andor module or the real wrapper to the camera API.
 if IS_DEBUG:
